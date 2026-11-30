@@ -1,5 +1,5 @@
 {
-  "version": "2.3.2",
+  "version": "2.3.3",
   "files": [
     {
       "path": ".gitattributes",
@@ -18,13 +18,13 @@
     },
     {
       "path": "app/app_dual.py",
-      "bytes": 27248,
-      "sha256": "c5d46b7c225edee43c5e6e7d420aea79bfe39097e2fb4de06eb3e895a2b1d6b1"
+      "bytes": 28073,
+      "sha256": "3be6de14db04181fa1f280e9066e2cfa8b732f82df3198023a1b7c7714cc04f5"
     },
     {
       "path": "app/build_info.py",
       "bytes": 159,
-      "sha256": "91866d0e0ef3224489ae6c3c71059ab4b7778c750e8a052b1c087e649d0931ac"
+      "sha256": "ca13227a5a7e43f723042fadd9cfb2a95b5db217f3c3d0ec0f6eeefea6131afc"
     },
     {
       "path": "app/camera_broker.py",
@@ -967,6 +967,11 @@
       "sha256": "509e3eda0e8a444a9ad6077411b5997eca21bc6244850f9ddce421f13f8d352c"
     },
     {
+      "path": "app/game_settings.py",
+      "bytes": 5702,
+      "sha256": "05776df0ff36c48d420c66a59be3412adad70e82c978fca05dedb6c4f7a16d9f"
+    },
+    {
       "path": "app/ipc_files.py",
       "bytes": 1830,
       "sha256": "b70b5b3806324da169c436d6cf60075f884d382c731df9a687ecf86b65d6604e"
@@ -983,8 +988,8 @@
     },
     {
       "path": "app/offline_check.py",
-      "bytes": 27215,
-      "sha256": "f0d29d6932f333ac82d20d719ad16ee0dd7d7580512131586c07d7f20ff1a254"
+      "bytes": 27677,
+      "sha256": "bdb34cd62a0e951f9d8630e24b016cc66dfaa7ec4c0cf528b8f88fa100be6321"
     },
     {
       "path": "app/portrait_service.py",
@@ -1032,6 +1037,11 @@
       "sha256": "9cf0d3f56295647e12aadfe9a7001ac7ddf11df5b5f6cc8a77456d39b24580f8"
     },
     {
+      "path": "app/settings_widget.py",
+      "bytes": 2581,
+      "sha256": "e40cbfe8b0764a79a9cd1a8d94c202ebc755170cabc42ebdc2e6f0957e724b34"
+    },
+    {
       "path": "app/single_instance.py",
       "bytes": 2581,
       "sha256": "b6d5f298dca54d986ed9301fc62497b4c3da7076f9247d330ec4dd6b3efcc371"
@@ -1053,8 +1063,8 @@
     },
     {
       "path": "app/ticket_capture.py",
-      "bytes": 6822,
-      "sha256": "7e3206cd47eb4be1175cec807f1e01871c814c19c65d032d387cb55e9823ed30"
+      "bytes": 19309,
+      "sha256": "fe2905f4752060b28338c45b85bf689c51e8ee06129c6edbd973336b9f5ddfa4"
     },
     {
       "path": "app/ticket_codec.py",
@@ -1083,8 +1093,8 @@
     },
     {
       "path": "app/ticket_widgets.py",
-      "bytes": 2019,
-      "sha256": "2229b128f5ca5bb58b0fe3461acf1ccc1c4c0c965db7357d9b6841364f33ebe2"
+      "bytes": 3196,
+      "sha256": "11c49889e3fa4e671e5ab9b04da0c2de9e20f2c32ff49cde8a53aae9602d581f"
     },
     {
       "path": "app/trash_dialog.py",
@@ -1113,13 +1123,13 @@
     },
     {
       "path": "docs/VALIDATION.md",
-      "bytes": 6765,
-      "sha256": "ec6fe4784c32043678f9acfc914a479932bfdc1c5bc01a3d2cb5ae31a744682e"
+      "bytes": 5088,
+      "sha256": "b0efbb0a21f5bb5f72d3062ed717b03ef5d4d9191d994a4686a076832010a5c9"
     },
     {
       "path": "docs/사용법.txt",
-      "bytes": 5401,
-      "sha256": "fff5cfa6b8b19de878936025aff95ebcf40cb447755ddefe1ef63bb4aaccdbcb"
+      "bytes": 5881,
+      "sha256": "57846835675abaa74b767fd0e1986221f579da119cb658b63f5f4fc8c022fc16"
     },
     {
       "path": "licenses/altgraph-0.17.5.dist-info/LICENSE",
@@ -1603,8 +1613,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 18024,
-      "sha256": "3897f2ceb04a2b2482cc0c8cbc9960003d18f1b9d2737d72ddce59c56f1430be"
+      "bytes": 18944,
+      "sha256": "7872073920a157355ea6086838f9b2acadea444edb54714dcbd4838a5cbe75d7"
     },
     {
       "path": "requirements-build.txt",
@@ -1619,7 +1629,7 @@
     {
       "path": "scripts/app_version.txt",
       "bytes": 591,
-      "sha256": "7ed567236e1fc8294dd1aab9641c8155e6a4d44a089ecede0af74b4619093d89"
+      "sha256": "1f07653d7b7201830320f4649e76c1341a5e7661edf0614bf48a539699026fef"
     },
     {
       "path": "scripts/build_app.py",
@@ -1674,7 +1684,7 @@
     {
       "path": "VERSION",
       "bytes": 7,
-      "sha256": "06422ec926e5945ba64744f935f3bf0b2c29c8b3a1fbb0fef56e01082a0b3af5"
+      "sha256": "9e385bf07c6d9358959084ce5f7db6a95a2b556dc6b146b16bbd032287045ef8"
     }
   ]
 }

@@ -22,8 +22,10 @@ from character_widget import CharacterWidget
 from portrait_service import PortraitService
 from converter_widget import ConverterWidget
 from friend_to_my import FromFriendDialog
+from game_settings import GameSettings,DEFAULT_DISCOVERY_ROOT
+from settings_widget import SettingsWidget
 
-VERSION='2.3.2'
+VERSION='2.3.3'
 DEVICES={'lower':'PriPara QR Camera'}
 
 class Stream(QThread):
@@ -179,8 +181,11 @@ class Channel(Window):
         self.start.setText('가상 카메라 시작');self.res.setEnabled(True);self.status.setText('송출 실패 · '+self.device);self.error(message)
 
 class SuiteWindow(QMainWindow):
-    def __init__(self,root=ROOT,broker=None,*,background=True,portrait_service=None):
+    def __init__(self,root=ROOT,broker=None,*,background=True,portrait_service=None,game_discovery_root=None):
         super().__init__();self.root=Path(root);root=self.root;self.broker=broker
+        # Offscreen/offline callers never inspect the real default game tree.
+        self.game_settings=GameSettings(root,auto_discover=background or game_discovery_root is not None,
+            discovery_root=game_discovery_root if game_discovery_root is not None else DEFAULT_DISCOVERY_ROOT)
         self.setWindowTitle('프리파라HK 도우미 v'+VERSION)
         center=QWidget();self.setCentralWidget(center);layout=QVBoxLayout(center)
         top=QHBoxLayout();layout.addLayout(top)
@@ -203,7 +208,7 @@ class SuiteWindow(QMainWindow):
         self._last_auto_print=None
         self._portrait_refresh_timer=QTimer(self);self._portrait_refresh_timer.setSingleShot(True)
         self._portrait_refresh_timer.timeout.connect(self.refresh_portrait_galleries)
-        self.directory=settings(root)[1];self.galleries={}
+        self.directory=settings(root,self.game_settings)[1];self.galleries={}
         for kind,label in [('my','마이티켓'),('tomo','우정티켓')]:
             gallery=TicketBrowser(root,kind,self.store,self.catalog,self);gallery.set_directory(self.directory)
             gallery.send_image.connect(self.show_ticket)
@@ -219,6 +224,8 @@ class SuiteWindow(QMainWindow):
         self.character.portrait_requested.connect(self.preview_character)
         self.converter=ConverterWidget(root,self.store,self.catalog,self);self.tabs.addTab(self.converter,'우정티켓 변환기')
         self.converter.converted.connect(self.ticket_collection_changed);self.converter.load_qr.connect(self.show_ticket)
+        self.environment_settings=SettingsWidget(self.game_settings,self);self.tabs.addTab(self.environment_settings,'환경설정')
+        self.environment_settings.changed.connect(self.game_path_changed)
         if self.portraits:
             self.portraits.ready.connect(self.portrait_ready);self.portraits.failed.connect(self.portrait_failed)
             status_changed=getattr(self.portraits,'status_changed',None)
@@ -233,7 +240,7 @@ class SuiteWindow(QMainWindow):
         if background:
             self.index_worker=IndexWorker(self.store,self.directory);self.index_worker.changed.connect(self.index_changed)
             self.index_worker.failed.connect(lambda message:self.ticket_status.setText(message));self.index_worker.start()
-            self.ticket_worker=TicketWorker(root);self.ticket_worker.status.connect(self.update_ticket_status)
+            self.ticket_worker=TicketWorker(root,game_settings=self.game_settings);self.ticket_worker.status.connect(self.update_ticket_status)
             self.ticket_worker.saved.connect(self.ticket_saved);self.ticket_worker.start()
         else:self.ticket_status.setText('티켓 보관함 준비됨')
         self.timer=QTimer(self);self.timer.timeout.connect(self.write_status)
@@ -241,6 +248,8 @@ class SuiteWindow(QMainWindow):
         self.schedule_portraits()
         self.resize(1240,900)
     def active_channel(self):return self.channels['lower']
+    def game_path_changed(self,path):
+        self.ticket_status.setText('BMP 감시 경로 변경 중 · '+str(Path(path).parent))
     def show_ticket(self,path,role='lower'):
         channel=self.channels['lower'];channel.read_path(path);self.tabs.setCurrentWidget(channel)
     def ticket_saved(self,entry):

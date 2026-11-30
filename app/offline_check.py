@@ -38,7 +38,7 @@ def _ui_check(root,result,check):
     import zxingcpp
     from PIL import Image
     from PySide6.QtWidgets import QApplication,QDialog,QPushButton
-    import app_dual,camera_broker,camera_output,direct_reader,game_scene,remote_bridge,portrait_service
+    import app_dual,camera_broker,camera_output,direct_reader,game_scene,remote_bridge,portrait_service,game_settings
     from friend_dialog import FriendGenerationDialog
     from friend_preview import FriendPreview
     from friend_service import FriendService
@@ -60,7 +60,8 @@ def _ui_check(root,result,check):
                 (app_dual.Stream,'__init__'),(game_scene.SceneProbe,'__init__'),
                 (direct_reader.Windows,'__init__'),(direct_reader.Endpoint,'__init__'),
                 (direct_reader.Bridge,'__init__'),(remote_bridge.NativeEnvironment,'find'),
-                (remote_bridge.NativeMemory,'__init__'),(portrait_service.PortraitService,'__init__')]:
+                (remote_bridge.NativeMemory,'__init__'),(portrait_service.PortraitService,'__init__'),
+                (game_settings,'discover_executable')]:
             guards.enter_context(patch.object(target,attribute,deny))
         application=QApplication.instance() or QApplication(['PriParaOfflineCheck'])
         check('offscreen Qt platform',application.platformName()=='offscreen')
@@ -69,8 +70,10 @@ def _ui_check(root,result,check):
             window=app_dual.SuiteWindow(root,broker,background=False)
             window.timer.stop();window.remote.timer.stop()
             for browser in window.galleries.values():browser.timer.stop()
-            check('real six-tab suite starts without optional images',list(window.channels)==['lower'] and [window.tabs.tabText(i) for i in range(window.tabs.count())]==['QR 리더','코디 리모컨','마이티켓','우정티켓','캐릭터 생성','우정티켓 변환기'] and window.catalog.available and not window.catalog.images_available and window.ticket_worker is None and window.index_worker is None and window.portraits is None and not window.isVisible() and window.channels['lower'].camera is None)
-            check('helper title and version',window.windowTitle()=='프리파라HK 도우미 v2.3.2')
+            check('real seven-tab suite starts without optional images',list(window.channels)==['lower'] and [window.tabs.tabText(i) for i in range(window.tabs.count())]==['QR 리더','코디 리모컨','마이티켓','우정티켓','캐릭터 생성','우정티켓 변환기','환경설정'] and window.catalog.available and not window.catalog.images_available and window.ticket_worker is None and window.index_worker is None and window.portraits is None and not window.isVisible() and window.channels['lower'].camera is None)
+            check('helper title and version',window.windowTitle()=='프리파라HK 도우미 v2.3.3')
+            check('environment settings row is read-only with explicit path chooser',window.environment_settings.path_edit.isReadOnly() and window.environment_settings.choose_button.text()=='경로설정')
+            check('missing game location allows startup without default discovery',not window.game_settings.executable and not window.game_settings.status()['valid'])
             check('KR converter starts without private key material',not window.converter.service.key_status().get('available',False))
             check('database loads validated auxiliary metadata',bool(window.catalog.sets) and all(item['aux_known'] for item in window.catalog.items.values()))
             check('startup does not transmit',not broker.remote and not any(x.get('send_requested') for x in broker.qr))
@@ -155,7 +158,7 @@ def _ui_check(root,result,check):
             if blocked:raise AssertionError('Forbidden offline operation was attempted')
 
 def run(report_path):
-    result=dict(passed=False,version='2.3.2',frozen=bool(getattr(sys,'frozen',False)),checks=[],protocol_keys_embedded=False,camera_opened=False,driver_registration=False,IPC_or_mutex_created=False,producer_started=False,game_files_read_or_written=False,game_process_access=False,personal_files_read=False,network_used=False,UI_shown=False,scope='Synthetic files, actual offscreen UI, read-only DLL version; no live game or camera')
+    result=dict(passed=False,version='2.3.3',frozen=bool(getattr(sys,'frozen',False)),checks=[],protocol_keys_embedded=False,camera_opened=False,driver_registration=False,IPC_or_mutex_created=False,producer_started=False,game_files_read_or_written=False,game_process_access=False,personal_files_read=False,network_used=False,UI_shown=False,scope='Synthetic files, actual offscreen UI, read-only DLL version; no live game or camera')
     def check(name,value):
         result['checks'].append(dict(name=name,passed=bool(value)))
         if not value:raise AssertionError(name)
@@ -199,7 +202,7 @@ def run_portrait(report_path):
     import camera_broker,direct_reader,remote_bridge
     report_path=Path(report_path);report_path.parent.mkdir(parents=True,exist_ok=True)
     source=Path(sys.executable).parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parents[1]
-    result=dict(passed=False,version='2.3.2',frozen=bool(getattr(sys,'frozen',False)),synthetic_appearance=True,
+    result=dict(passed=False,version='2.3.3',frozen=bool(getattr(sys,'frozen',False)),synthetic_appearance=True,
         personal_browser_profile=False,game_process_access=False,camera_opened=False,QR_sent=False,UI_shown=False)
     blocked=[]
     def deny(*args,**kwargs):blocked.append(True);raise AssertionError('Forbidden portrait-check operation')
@@ -244,7 +247,7 @@ def run_portrait_suite(report_path):
     from ticket_store import TicketStore
     report_path=Path(report_path);report_path.parent.mkdir(parents=True,exist_ok=True)
     source=Path(sys.executable).parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parents[1]
-    result=dict(passed=False,version='2.3.2',frozen=bool(getattr(sys,'frozen',False)),
+    result=dict(passed=False,version='2.3.3',frozen=bool(getattr(sys,'frozen',False)),
         actual_suite=True,actual_portrait_service=True,manual_preview_clicked=False,synthetic_tickets_only=True,
         private_environment_used=False,UI_shown=False,game_process_access=False,camera_opened=False,QR_sent=False)
     blocked=[]
