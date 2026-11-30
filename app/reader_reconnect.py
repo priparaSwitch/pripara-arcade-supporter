@@ -12,16 +12,21 @@ from concurrent.futures import ThreadPoolExecutor
 CHECKS=('code_verified','scene_owner_matches','controller_owner_matches',
         'active_friend_input','no_completion','sdk_link_result',
         'pause_paths_verified','game_identity_stable')
+ENTRANCE_CHECKS=('code_verified','entrance_chain_matches','entrance_ready',
+        'nested_scene_type_verified','active_login_input','alternate_input_inactive',
+        'sdk_link_result','pause_paths_verified','game_identity_stable')
 
 def verified_intent(evidence,game,hwnd):
     if not isinstance(evidence,dict) or not isinstance(game,dict):return False
-    if evidence.get('verified') is not True or evidence.get('source')!='native_coordinate_scan_intent':return False
+    source=evidence.get('source')
+    expected=CHECKS if source=='native_coordinate_scan_intent' else ENTRANCE_CHECKS if source=='native_entrance_scan_intent' else None
+    if evidence.get('verified') is not True or expected is None:return False
     if evidence.get('game_hwnd')!=hwnd or evidence.get('game_pid')!=game.get('pid') or evidence.get('game_created')!=game.get('created'):return False
     if type(evidence.get('game_pid')) is not int or not isinstance(evidence.get('game_created'),str) or not evidence['game_created']:return False
     if not all(type(evidence.get(key)) is int and 0x10000<=evidence[key]<0x100000000 for key in ('module_base','scene','controller')):return False
     if not isinstance(evidence.get('state_signature'),str) or re.fullmatch(r'[0-9a-f]{64}',evidence['state_signature']) is None:return False
     checks=evidence.get('checks')
-    return isinstance(checks,dict) and all(checks.get(key) is True for key in CHECKS)
+    return isinstance(checks,dict) and all(checks.get(key) is True for key in expected)
 
 class ReconnectProof:
     def __init__(self,provider=None):

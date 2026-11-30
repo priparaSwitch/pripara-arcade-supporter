@@ -21,9 +21,11 @@ class Broker:
         self.inspector=inspector or ProcessInspector();self.identity=self.inspector.inspect(os.getpid())
         if not self.identity:raise RuntimeError('프로그램 실행 정보를 확인하지 못했습니다.')
         self.service_directory=self.root/'ipc'/SERVICE_NAME;self.service_directory.mkdir(parents=True,exist_ok=True)
-        self._closed=False;self._token=None;self._attach_sent=None
+        self._closed=False;self._token=None;self._attach_sent=None;self._attach_at=0.;self._attach_revision=None
+        self._service_error=None
         atomic(self.session/'owner.json',{'identity':self.identity})
         if self._service():self._attach();return
+        if self._service_error:raise RuntimeError(self._service_error)
         if launcher is not None:launcher(self.session);return
         if getattr(sys,'frozen',False):exe=sys.executable;args=['--stream-helper',str(self.session)]
         else:exe=sys.executable;args=[str(Path(__file__).with_name('app_dual.py')),'--stream-helper',str(self.session)]
@@ -55,7 +57,12 @@ class Broker:
         return revision
     def status(self):
         record=self._service()
-        if not record:return {}
+        if not record:
+            if self._service_error:
+                return {'at':time.time(),'error':self._service_error,'direct_qr':{
+                    'error':self._service_error,'traffic_light':'red','traffic_label':'도우미 버전 갱신 필요',
+                    'message':self._service_error}}
+            return {}
         if not self._closed:self._attach(record)
         try:
             state=read_json(self.service_directory/'status.json')
@@ -63,19 +70,32 @@ class Broker:
             return state
         except (OSError,ValueError,TypeError,AttributeError):return {}
     def _service(self):
-        from reader_service import verified_service
+        from reader_service import verified_service,service_compatible
+        self._service_error=None
         try:
             record=read_json(self.service_directory/'service.json')
-            if verified_service(record,self.inspector,self.identity):self._token=record['token'];return record
+            if verified_service(record,self.inspector,self.identity,require_compatible=False):
+                if not service_compatible(record):
+                    self._service_error='이전 버전의 백그라운드 QR 도우미가 실행 중입니다. 프로그램을 종료한 뒤 업데이트를 마쳐 주세요.'
+                    return None
+                self._token=record['token'];return record
         except (OSError,ValueError,TypeError):pass
         return None
     def _attach(self,record=None):
         record=record or self._service()
         if not record or self._closed:return
-        if record.get('session')==self.session.name:return
-        if self._attach_sent==record['token']:return
-        atomic(self.service_directory/'attach.json',dict(token=record['token'],owner=self.identity,session=self.session.name,revision=uuid.uuid4().hex,at=time.time()))
-        self._attach_sent=record['token']
+        if record.get('session')==self.session.name:
+            # Startup attachment is also valid; later attachment acknowledges
+            # the specific revision, not merely a fire-and-forget token.
+            if self._attach_revision is None or record.get('attach_revision')==self._attach_revision:
+                self._attach_sent=record['token'];return
+        now=time.monotonic()
+        if self._attach_sent==record['token'] and now-self._attach_at<.5:return
+        # Retransmit the same revision until acknowledged. Replacing it on
+        # every retry could outrun a busy service and make a valid ACK stale.
+        revision=self._attach_revision if self._attach_sent==record['token'] and self._attach_revision else uuid.uuid4().hex
+        atomic(self.service_directory/'attach.json',dict(token=record['token'],owner=self.identity,session=self.session.name,revision=revision,at=time.time()))
+        self._attach_sent=record['token'];self._attach_at=now;self._attach_revision=revision
     def request_remote(self,selection):
         if self._closed:raise ValueError('QR reader window is detached')
         slots=('top','bottom','shoes','head')
@@ -104,7 +124,7 @@ def _clear_session_payload(session):
         except OSError:pass
 
 def run_helper(session,root):
-    from reader_service import ProcessInspector,ServiceLease
+    from reader_service import ProcessInspector,ServiceLease,APPLICATION_VERSION,TRANSPORT_CAPABILITY,NATIVE_RECOVERY_CAPABILITY
     session=Path(session).resolve();root=Path(root).resolve()
     if not session.is_relative_to(root/'ipc'):raise ValueError('Invalid session directory')
     if not ctypes.windll.shell32.IsUserAnAdmin():raise RuntimeError('Producer must run elevated')
@@ -161,10 +181,10 @@ def run_helper(session,root):
                     try:
                         hwnd=bridge.win.game_window()
                         candidate=inspector.inspect(bridge.win.window_pid(hwnd)) if hwnd else None
-                        if candidate and Path(candidate['path']).name.lower()=='prineo.exe':game=candidate
+                        if candidate:game=candidate
                     except Exception:pass
                 if previous_game and (not game or game['pid']!=previous_game['pid'] or game['created']!=previous_game['created']):
-                    if bridge:bridge.reset_game_peer()
+                    if bridge:bridge.reset_game_peer(game)
                 previous_game=game
                 if bridge:bridge.game_identity=game
             if game is None and lease.session is None and not draining_remote:
@@ -196,6 +216,8 @@ def run_helper(session,root):
                 try:direct_state={'error':True,'message':bridge_error} if bridge_error else (bridge.status() if bridge else {})
                 except Exception:direct_state={'error':True,'message':'게임 연결 상태를 확인하지 못했습니다.'}
                 state=dict(pid=os.getpid(),helper_created=identity['created'],elevated=True,at=time.time(),
+                           application_version=APPLICATION_VERSION,transport_capability=TRANSPORT_CAPABILITY,
+                           native_recovery_capability=NATIVE_RECOVERY_CAPABILITY,
                            persistent=True,ui_attached=lease.session is not None,session=lease.session.name if lease.session else None,
                            game_active=bool(game),status_publish_failures=status_failures,direct_qr=direct_state,remote=remote_state,
                            channels={'lower':dict(running='lower' in cameras,frames=counts.get('lower',0),revision=revisions.get('lower'),error=errors.get('lower'))})

@@ -9,9 +9,17 @@ import ctypes.wintypes as W
 from pathlib import Path
 import os,time,uuid
 from ipc_files import atomic_json,read_json
+from build_info import APP_VERSION as APPLICATION_VERSION,READER_SERVICE_CAPABILITY as TRANSPORT_CAPABILITY
 
 PROTOCOL=2
 SERVICE_NAME='reader_service_v2'
+NATIVE_RECOVERY_CAPABILITY='structural-reader-v1'
+
+def service_compatible(record):
+    """A path surviving an application update is not the loaded code version."""
+    return (isinstance(record,dict) and record.get('application_version')==APPLICATION_VERSION
+            and record.get('transport_capability')==TRANSPORT_CAPABILITY
+            and record.get('native_recovery_capability')==NATIVE_RECOVERY_CAPABILITY)
 
 def canonical(path):return os.path.normcase(str(Path(path).resolve()))
 def same_process(left,right):
@@ -75,8 +83,9 @@ class ProcessInspector:
             if view:self.k.UnmapViewOfFile(view)
             self.k.CloseHandle(mapping)
 
-def verified_service(record,inspector,client,*,now=None):
+def verified_service(record,inspector,client,*,now=None,require_compatible=True):
     if not isinstance(record,dict) or record.get('protocol')!=PROTOCOL:return False
+    if require_compatible and not service_compatible(record):return False
     token=record.get('token')
     if not isinstance(token,str) or len(token)!=64 or any(c not in '0123456789abcdef' for c in token):return False
     try:
@@ -134,15 +143,17 @@ class ServiceLease:
         try:
             data=read_json(self.directory/'attach.json')
             if data.get('revision')!=self.last_attach and data.get('token')==self.token and -1<=time.time()-float(data.get('at',0))<5:
-                self.last_attach=data['revision'];folder=self.session_path(data['session']);owner=self._owner(folder)
+                folder=self.session_path(data['session']);owner=self._owner(folder)
                 if not same_process(data.get('owner'),owner):raise ValueError('Attach identity mismatch')
                 # One still-running UI cannot be silently displaced.
                 if self.owner is None or same_process(self.owner,owner):
-                    self.session=folder;self.owner=owner;self.attach_revision=data['revision']
+                    self.session=folder;self.owner=owner;self.attach_revision=data['revision'];self.last_attach=data['revision']
         except (OSError,ValueError,TypeError,KeyError,AttributeError):pass
         return before!=self.session
     def describe(self,endpoint_hwnd=0,game=None):
         return dict(protocol=PROTOCOL,at=time.time(),identity=self.identity,token=self.token,
+                    application_version=APPLICATION_VERSION,transport_capability=TRANSPORT_CAPABILITY,
+                    native_recovery_capability=NATIVE_RECOVERY_CAPABILITY,
                     endpoint_hwnd=int(endpoint_hwnd or 0),session=self.session.name if self.session else None,
                     attach_revision=self.attach_revision,game=game,ui_attached=self.session is not None)
     def publish(self,endpoint_hwnd=0,game=None):

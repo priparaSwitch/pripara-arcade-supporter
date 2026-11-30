@@ -1,5 +1,5 @@
 {
-  "version": "2.3.1",
+  "version": "2.3.2",
   "files": [
     {
       "path": ".gitattributes",
@@ -19,12 +19,17 @@
     {
       "path": "app/app_dual.py",
       "bytes": 27248,
-      "sha256": "26ba3c43e78c0a77e7cbbead4c22f614e920b3caeaa23984436d12620c5171fb"
+      "sha256": "c5d46b7c225edee43c5e6e7d420aea79bfe39097e2fb4de06eb3e895a2b1d6b1"
+    },
+    {
+      "path": "app/build_info.py",
+      "bytes": 159,
+      "sha256": "91866d0e0ef3224489ae6c3c71059ab4b7778c750e8a052b1c087e649d0931ac"
     },
     {
       "path": "app/camera_broker.py",
-      "bytes": 14531,
-      "sha256": "9cc0c76abd0b9319020763558ea9485757baaa8b1db4fc226b9f385faa791a63"
+      "bytes": 16253,
+      "sha256": "3b376ef2c354c513fb1e3c74aedd6ec8d07183ceedfc430ac9af5d817f6ac84c"
     },
     {
       "path": "app/camera_output.py",
@@ -928,8 +933,8 @@
     },
     {
       "path": "app/direct_reader.py",
-      "bytes": 36653,
-      "sha256": "a45e5ea534d11fb582fd85809b27ae3b05d233f8d02b0a4e2f2c7130285a3e9f"
+      "bytes": 40726,
+      "sha256": "31d414b9c1444758f8dceb8717a07137d593a343a6d4bf80cad542fe23372e83"
     },
     {
       "path": "app/friend_dialog.py",
@@ -967,14 +972,19 @@
       "sha256": "b70b5b3806324da169c436d6cf60075f884d382c731df9a687ecf86b65d6604e"
     },
     {
+      "path": "app/native_reader_compat.py",
+      "bytes": 5080,
+      "sha256": "829c4c7d4436e990b23efe14b112b5a72167317a2578934183c558e0921cd836"
+    },
+    {
       "path": "app/native_scan_intent.py",
-      "bytes": 13241,
-      "sha256": "1ffdb2bc8cdbb7dc7660f82a1a8c40a73ac76a4a2e2cff83fde9c49ae0d452bf"
+      "bytes": 16215,
+      "sha256": "8c98b04eab745d3e8f293f33e64df2c5eb3ba7ffd21d87577d0c1bdb0d11e37b"
     },
     {
       "path": "app/offline_check.py",
       "bytes": 27215,
-      "sha256": "64de4c33c06b6b3925af73b13225b33c94672564026c847c14ac53b06b14ea2f"
+      "sha256": "f0d29d6932f333ac82d20d719ad16ee0dd7d7580512131586c07d7f20ff1a254"
     },
     {
       "path": "app/portrait_service.py",
@@ -993,13 +1003,13 @@
     },
     {
       "path": "app/reader_reconnect.py",
-      "bytes": 4045,
-      "sha256": "be544762833102a14ff2ef2a0d555a257e95cf72b0e535724bd16f2cbbff91cb"
+      "bytes": 4412,
+      "sha256": "a416986d74a426b4b9212daa4239c7b2477134fd58d6b137be78ca6c8f9c5e6a"
     },
     {
       "path": "app/reader_service.py",
-      "bytes": 10141,
-      "sha256": "47206d032f007a9ff6c875ee441b5d0214e8e588da4034b65508d01947331075"
+      "bytes": 10943,
+      "sha256": "7283fc2d5e1ba6300789ec0cfceade39e4921910e56d6a8cdf26d3bb28c800b8"
     },
     {
       "path": "app/remote_bridge.py",
@@ -1103,13 +1113,13 @@
     },
     {
       "path": "docs/VALIDATION.md",
-      "bytes": 4136,
-      "sha256": "6650dae46782e9f742373eba7cda1ce72e8ee247919ca235b67aad2e81b959e9"
+      "bytes": 6765,
+      "sha256": "ec6fe4784c32043678f9acfc914a479932bfdc1c5bc01a3d2cb5ae31a744682e"
     },
     {
       "path": "docs/사용법.txt",
-      "bytes": 5207,
-      "sha256": "2c687730c7547d3ab509dfcf69940d113dcb18d9ca37665bc945e15e87f9952f"
+      "bytes": 5401,
+      "sha256": "fff5cfa6b8b19de878936025aff95ebcf40cb447755ddefe1ef63bb4aaccdbcb"
     },
     {
       "path": "licenses/altgraph-0.17.5.dist-info/LICENSE",
@@ -1593,8 +1603,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 16390,
-      "sha256": "1912853e2ff69461394bf6e32aa9bcdc4f89d9ff1b06240532a795838c5ee7f8"
+      "bytes": 18024,
+      "sha256": "3897f2ceb04a2b2482cc0c8cbc9960003d18f1b9d2737d72ddce59c56f1430be"
     },
     {
       "path": "requirements-build.txt",
@@ -1609,7 +1619,7 @@
     {
       "path": "scripts/app_version.txt",
       "bytes": 591,
-      "sha256": "ada9693799c172368236b793b845281db70dcea92c0bafa17192a715c61c33ca"
+      "sha256": "7ed567236e1fc8294dd1aab9641c8155e6a4d44a089ecede0af74b4619093d89"
     },
     {
       "path": "scripts/build_app.py",
@@ -1664,7 +1674,7 @@
     {
       "path": "VERSION",
       "bytes": 7,
-      "sha256": "7ead4dba2ddfef2514583b89d64fa8d071c592c66a964511a30efdca78ddaf9d"
+      "sha256": "06422ec926e5945ba64744f935f3bf0b2c29c8b3a1fbb0fef56e01082a0b3af5"
     }
   ]
 }

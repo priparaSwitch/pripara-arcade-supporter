@@ -21,6 +21,17 @@ MAX_BODY=127
 NATIVE_TTL_MS=5000
 _ASYNC_CALLBACKS={}  # Keep ctypes trampolines alive until Windows completes them.
 
+def game_peer_key(identity):
+    """A process restart, including PID reuse, is a new Reader peer."""
+    if not isinstance(identity,dict):return None
+    pid,created,path=identity.get('pid'),identity.get('created'),identity.get('path')
+    if type(pid) is not int or pid<=0 or not isinstance(created,str) or not created or not isinstance(path,str) or not path:return None
+    return pid,created,os.path.normcase(str(Path(path).resolve()))
+
+def same_game_peer(left,right):
+    key=game_peer_key(left)
+    return key is not None and key==game_peer_key(right)
+
 def decode_image(image):
     """Return QR binary segments exactly, including control bytes/inverted QR."""
     if image is None:return []
@@ -73,6 +84,7 @@ class Windows:
         u.RegisterWindowMessageW.argtypes=[W.LPCWSTR];u.RegisterWindowMessageW.restype=W.UINT
         u.FindWindowW.argtypes=[W.LPCWSTR,W.LPCWSTR];u.FindWindowW.restype=W.HWND
         u.GetWindowTextW.argtypes=[W.HWND,W.LPWSTR,C.c_int]
+        u.GetClassNameW.argtypes=[W.HWND,W.LPWSTR,C.c_int]
         u.IsWindow.argtypes=[W.HWND];u.IsWindow.restype=W.BOOL
         u.SendMessageTimeoutW.argtypes=[W.HWND,W.UINT,W.WPARAM,W.LPARAM,W.UINT,W.UINT,C.POINTER(C.c_size_t)];u.SendMessageTimeoutW.restype=C.c_ssize_t
         self.SENDASYNCPROC=C.WINFUNCTYPE(None,W.HWND,W.UINT,C.c_size_t,C.c_ssize_t)
@@ -100,9 +112,25 @@ class Windows:
         finally:self.k.CloseHandle(h)
 
     def game_window(self):
-        hwnd=self.u.FindWindowW('DirectX Graphics Window','Pripara')
-        path=self.path_for_window(hwnd) if hwnd else None
-        return int(hwnd) if path and path.name.lower()=='prineo.exe' else 0
+        from native_reader_compat import compatible_game_file
+        candidates=[]
+        @self.ENUMPROC
+        def each(hwnd,unused):
+            title=C.create_unicode_buffer(256);name=C.create_unicode_buffer(256)
+            self.u.GetWindowTextW(hwnd,title,len(title));self.u.GetClassNameW(hwnd,name,len(name))
+            if title.value=='Pripara' and name.value=='DirectX Graphics Window':
+                path=self.path_for_window(hwnd)
+                if path and compatible_game_file(path):candidates.append(int(hwnd))
+            return True
+        self.u.EnumWindows(each,0)
+        # Two compatible running games have no unambiguous QR destination.
+        return candidates[0] if len(candidates)==1 else 0
+
+    def query_process(self,pid):
+        if not hasattr(self,'_process_inspector'):
+            from reader_service import ProcessInspector
+            self._process_inspector=ProcessInspector()
+        return self._process_inspector.inspect(pid)
 
     def window_pid(self,hwnd):
         pid=W.DWORD();self.u.GetWindowThreadProcessId(hwnd,C.byref(pid));return pid.value
@@ -154,6 +182,7 @@ class Endpoint:
         self.client=0;self.callback=self.u.RegisterWindowMessageW(f'NOTIFY_DECODE{channel}')
         self.paused=True;self.requests=0;self.published=0;self.consumed=0;self.last_mode=None
         self.restored_requests=0;self.request_source='none'
+        self.peer_identity=None;self.peer_generation=0;self.recovery_blocked=False
         self.last_error=None;self.pending=False;self.hwnd=0;self.mapping=None;self.view=None
         self.notification_inflight=False;self.notification_started=0.;self.notification_completions=0
         self.expired=0;self.replaced=0;self.unconsumed_callbacks=0;self.notify_error_code=None
@@ -183,14 +212,41 @@ class Endpoint:
     def read_u32(self,offset):return C.c_uint32.from_address(self.view+offset).value
     def write_u32(self,offset,value):C.c_uint32.from_address(self.view+offset).value=value&0xFFFFFFFF
 
+    def reset_peer(self,identity=None):
+        """Forget the old process, but keep a handshake already received from the new one."""
+        if same_game_peer(getattr(self,'peer_identity',None),identity):return False
+        self.discard_delivery()
+        self.peer_identity=dict(identity) if game_peer_key(identity) else None
+        self.peer_generation=getattr(self,'peer_generation',0)+1
+        self.client=0;self.paused=True;self.requests=0;self.restored_requests=0
+        self.request_source='none';self.recovery_blocked=False
+        return True
+
+    def _message_peer(self,client=0):
+        # Start/Pause carry no sender HWND. Resolve the verified game window
+        # when the message arrives, before the broker's slower process poll.
+        try:
+            game=self.win.game_window()
+            if not game or (client and int(client)!=game):return None
+            identity=self.win.query_process(self.win.window_pid(game))
+            return identity if game_peer_key(identity) else None
+        except (OSError,ValueError,AttributeError):return None
+
+    def _observe_peer(self,client=0):
+        identity=Endpoint._message_peer(self,client)
+        if identity:Endpoint.reset_peer(self,identity)
+        return identity
+
     def _window_proc(self,hwnd,message,wparam,lparam):
         try:
             if message==self.messages['EXT_REQUIRE_LINK']:
+                Endpoint._observe_peer(self,int(wparam))
                 self.client=int(wparam);self.callback=int(lparam)
                 if not self.client:
-                    self.cancel_pending('pause');self.paused=True;self.recovery_blocked=True
+                    self.cancel_pending('pause');self.paused=True;self.recovery_blocked=True;self.request_source='game_unlink'
                 return 1
             if message==self.messages['EXT_RESTART_CAPTURE']:
+                Endpoint._observe_peer(self)
                 if self.paused:self.requests+=1
                 self.paused=False
                 self.request_source='game';self.recovery_blocked=False
@@ -199,6 +255,7 @@ class Endpoint:
                     self.callback=self.u.RegisterWindowMessageW(f'NOTIFY_DECODE{self.channel}')
                 return 1
             if message==self.messages['EXT_PAUSE_CAPTURE']:
+                Endpoint._observe_peer(self)
                 self.paused=True;self.recovery_blocked=True;self.request_source='game_pause'
                 self.cancel_pending('pause')
                 return 1
@@ -321,7 +378,7 @@ class Endpoint:
 
     def status(self):
         inflight_age=time.monotonic()-self.notification_started if self.notification_inflight else 0.
-        return dict(connected=bool(self.view),paused=self.paused,linked=bool(self.client and self.u.IsWindow(self.client)),requests=self.requests,restored_requests=self.restored_requests,request_source=self.request_source,published=self.published,consumed=self.consumed,pending=self.pending,mode=self.last_mode,error=self.last_error,notification_inflight=self.notification_inflight,notification_age_seconds=round(inflight_age,3),notification_completions=self.notification_completions,notify_error_code=self.notify_error_code,pending_age_ms=self.pending_age_ms(),expired=self.expired,replaced=self.replaced,unconsumed_callbacks=self.unconsumed_callbacks)
+        return dict(connected=bool(self.view),paused=self.paused,linked=bool(self.client and self.u.IsWindow(self.client)),requests=self.requests,restored_requests=self.restored_requests,request_source=self.request_source,peer_generation=getattr(self,'peer_generation',0),published=self.published,consumed=self.consumed,pending=self.pending,mode=self.last_mode,error=self.last_error,notification_inflight=self.notification_inflight,notification_age_seconds=round(inflight_age,3),notification_completions=self.notification_completions,notify_error_code=self.notify_error_code,pending_age_ms=self.pending_age_ms(),expired=self.expired,replaced=self.replaced,unconsumed_callbacks=self.unconsumed_callbacks)
 
     def close(self):
         self.cancel_pending('close')
@@ -360,11 +417,24 @@ class Bridge:
         self.clear_delivery();self.session=Path(session);self.ui_attached=True;self._direct_mode_revision=None;self.revision=None
         self.notice='게임 연결 유지 · 새 티켓 선택 또는 QR 다시 보내기를 기다립니다.'
 
-    def reset_game_peer(self):
+    def reset_game_peer(self,game=None):
+        if same_game_peer(self.game_identity,game):return
         self.clear_delivery()
-        if self.endpoint:
-            self.endpoint.client=0;self.endpoint.paused=True;self.endpoint.request_source='none';self.endpoint.recovery_blocked=False
+        if self.endpoint:Endpoint.reset_peer(self.endpoint,game)
+        self.game_identity=dict(game) if game_peer_key(game) else None
         self.notice='게임이 바뀌었습니다. 새 게임의 실제 QR 읽기 요청을 기다립니다.'
+
+    def _sync_game_peer(self,game):
+        if not self.persistent:return True
+        try:identity=self.win.query_process(self.win.window_pid(game)) if game else None
+        except (OSError,ValueError,AttributeError):identity=None
+        if not game_peer_key(identity):return False
+        if self.game_identity is None:
+            self.game_identity=dict(identity)
+            if self.endpoint:Endpoint.reset_peer(self.endpoint,identity)
+        elif not same_game_peer(self.game_identity,identity):self.reset_game_peer(identity)
+        if self.endpoint and not same_game_peer(getattr(self.endpoint,'peer_identity',None),identity):Endpoint.reset_peer(self.endpoint,identity)
+        return bool(self.endpoint and same_game_peer(self.endpoint.peer_identity,identity))
 
     def detach_ui(self):
         self.clear_delivery();self.session=None;self.ui_attached=False
@@ -448,10 +518,11 @@ class Bridge:
         if endpoint is None:return
         endpoint.pump()
         game=self.win.game_window()
+        peer_verified=self._sync_game_peer(game)
         self._recover_verified_request(game)
         if endpoint.client and not self.win.u.IsWindow(endpoint.client):
             self.clear_delivery();endpoint.paused=True;endpoint.client=0;endpoint.request_source='none'
-        if self.send_requested and self.index<len(self.codes) and game and endpoint.client==game and not endpoint.paused:
+        if self.send_requested and self.index<len(self.codes) and game and peer_verified and endpoint.client==game and not endpoint.paused:
             body,mode=self.delivery(self.codes[self.index],game)
             if body is None:
                 self.index+=1;self.send_requested=self.index<len(self.codes);return
@@ -468,6 +539,9 @@ class Bridge:
     def _recover_verified_request(self,game):
         endpoint=self.endpoint
         if not (self.persistent and self.ui_attached and self.enabled and self.direct_mode and endpoint and endpoint.view and game):return
+        if not game_peer_key(self.game_identity):return
+        if getattr(endpoint,'peer_identity',None) is None:Endpoint.reset_peer(endpoint,self.game_identity)
+        elif not same_game_peer(endpoint.peer_identity,self.game_identity):return
         if endpoint.requests or endpoint.restored_requests or getattr(endpoint,'recovery_blocked',False):return
         if endpoint.client==game and not endpoint.paused:return
         if not self.game_identity or self.win.window_pid(game)!=self.game_identity.get('pid'):return
